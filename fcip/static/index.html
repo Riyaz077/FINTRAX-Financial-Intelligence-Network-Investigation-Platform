@@ -1,0 +1,109 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Financial Crime Intelligence Platform</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1426'/%3E%3Cpath d='M18 40 32 18 46 40M18 40h28' stroke='%2338bdf8' stroke-width='3' fill='none'/%3E%3Ccircle cx='18' cy='40' r='6' fill='%233b82f6'/%3E%3Ccircle cx='46' cy='40' r='6' fill='%233b82f6'/%3E%3Ccircle cx='32' cy='18' r='7' fill='%2322d3ee'/%3E%3C/svg%3E">
+<style>
+:root{--bg:#070d1a;--panel:#0d1628;--panel2:#111d33;--line:#1e2b45;--tx:#dbe5f5;--mut:#7f90ad;--acc:#3b82f6;--cy:#22d3ee;--crit:#ef4444;--high:#f97316;--med:#eab308;--low:#38bdf8;--ok:#22c55e}
+*{box-sizing:border-box}html,body{height:100%;margin:0}body{background:var(--bg);color:var(--tx);font:14px/1.45 Inter,Segoe UI,system-ui,sans-serif}
+#shell{display:grid;grid-template-rows:auto 1fr auto;height:100vh}
+header{display:flex;align-items:center;gap:14px;padding:10px 18px;background:var(--panel);border-bottom:1px solid var(--line)}
+header h1{font-size:15px;margin:0;font-weight:600}header .crumb{color:var(--mut)}header .sp{flex:1}
+#body{display:flex;min-height:0}
+nav{width:224px;background:var(--panel);border-right:1px solid var(--line);padding:10px 8px;overflow:auto;transition:width .15s}nav.col{width:58px}nav.col .lbl,nav.col .grp{display:none}
+nav .grp{font-size:10px;letter-spacing:.12em;color:var(--mut);padding:12px 10px 4px}nav a{display:flex;gap:10px;align-items:center;padding:8px 10px;border-radius:8px;color:var(--tx);cursor:pointer;text-decoration:none}nav a:hover{background:var(--panel2)}nav a.on{background:#16294b;color:#fff;box-shadow:inset 3px 0 var(--acc)}
+main{flex:1;overflow:auto;padding:18px;min-width:0}
+footer{padding:6px 18px;text-align:center;font-size:12px;color:var(--mut);background:var(--panel);border-top:1px solid var(--line)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px}.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.kpi b{display:block;font-size:22px}.kpi span{color:var(--mut);font-size:12px}
+button,select,input{background:var(--panel2);color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:7px 11px;font:inherit}button{cursor:pointer}button.p{background:var(--acc);border-color:var(--acc)}button:hover{filter:brightness(1.15)}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--mut);font-weight:500;font-size:12px}
+.tag{padding:2px 8px;border-radius:99px;font-size:11px;background:#1b2a47}.Critical{background:#5b1a1a;color:#fca5a5}.High{background:#5a2a0d;color:#fdba74}.Medium{background:#4d3d08;color:#fde047}.Low{background:#0d3a52;color:#7dd3fc}
+.warn{border-left:3px solid var(--med);padding:6px 10px;background:#241f0a;border-radius:6px;margin:6px 0;font-size:12px}.mut{color:var(--mut)}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#gwrap{display:grid;grid-template-columns:1fr 340px;gap:12px;height:calc(100vh - 230px);min-height:420px}#gwrap canvas{width:100%;height:100%;background:#050a14;border:1px solid var(--line);border-radius:12px}
+#side{overflow:auto}#login{max-width:340px;margin:12vh auto}#login input{width:100%;margin:6px 0}
+.sim{background:#3a1f5a;color:#d8b4fe;padding:2px 8px;border-radius:99px;font-size:11px}
+@media(max-width:800px){nav{width:58px}nav .lbl,nav .grp{display:none}#gwrap{grid-template-columns:1fr;height:auto}#gwrap canvas{height:420px}}
+</style></head><body>
+<div id="shell">
+<header><svg width="26" height="26" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#0b1426"/><path d="M18 40 32 18 46 40M18 40h28" stroke="#38bdf8" stroke-width="3" fill="none"/><circle cx="18" cy="40" r="6" fill="#3b82f6"/><circle cx="46" cy="40" r="6" fill="#3b82f6"/><circle cx="32" cy="18" r="7" fill="#22d3ee"/></svg>
+<h1>Financial Crime Intelligence Platform</h1><span class="crumb" id="crumb"></span><span class="sp"></span>
+<select id="dsSel" title="Dataset"></select><span id="who" class="mut"></span><button id="out" style="display:none">Sign out</button></header>
+<div id="body"><nav id="nav"></nav><main id="main"></main></div>
+<footer>Designed and Developed by Mohamed Riyaz S</footer>
+</div>
+<script>
+const $=s=>document.querySelector(s),esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let TOK=sessionStorage.getItem("tok"),ME=null,DS=null,DSL=[],PAGE="exec";
+async function api(p,o={}){const h={...(o.headers||{})};if(TOK)h.Authorization="Bearer "+TOK;if(o.json!==undefined){h["Content-Type"]="application/json";o.body=JSON.stringify(o.json)}
+ const r=await fetch(p+(p.includes("?")?"&":"?")+(DS?"dataset="+DS:""),{method:o.method||(o.body?"POST":"GET"),headers:h,body:o.body});if(o.blob)return r.ok?r.blob():Promise.reject(new Error((await r.json()).error));
+ const j=await r.json().catch(()=>({}));if(!r.ok){if(r.status==401&&TOK)logout();throw new Error(j.error||r.statusText)}return j}
+const toast=m=>{alert(m)};
+const NAV=[["OVERVIEW",[["exec","Executive Intelligence","◎"]]],["DATA INTELLIGENCE",[["ingest","Data Ingestion & Quality","⇪"]]],["GRAPH INTELLIGENCE",[["graph","Graph Investigation","⌬"],["comm","Fraud Communities","◍"]]],["INVESTIGATIONS",[["alerts","Alert Center","⚑"],["cases","Case Management","▤"]]],["AI INTELLIGENCE",[["copilot","Financial Crime Copilot","✦"]]]];
+function nav(){$("#nav").innerHTML=`<a onclick="$('#nav').classList.toggle('col')">☰ <span class="lbl">Collapse</span></a>`+NAV.map(([g,it])=>`<div class="grp">${g}</div>`+it.map(([k,n,i])=>`<a class="${k==PAGE?'on':''}" onclick="go('${k}')" title="${n}">${i} <span class="lbl">${n}</span></a>`).join("")).join("")}
+function go(p){PAGE=p;nav();$("#crumb").textContent="/ "+NAV.flatMap(x=>x[1]).find(x=>x[0]==p)[1];(PAGES[p])().catch(e=>$("#main").innerHTML=`<div class="card">${esc(e.message)}${!DS?'<br>Load data first in <b>Data Ingestion</b>.':''}</div>`)}
+function logout(){sessionStorage.removeItem("tok");TOK=null;location.reload()}
+$("#out").onclick=logout;
+async function boot(){try{ME=await api("/api/me")}catch{return loginView()}
+ $("#who").textContent=ME.demo?"Public demo (simulated data)":ME.user+" ("+ME.role+")";$("#out").style.display=ME.demo?"none":"";await loadDS();go("exec")}
+function loginView(){$("#main").innerHTML=`<div class="card" id="login"><h3>Sign in</h3><input id="u" placeholder="username" autocomplete="username"><input id="pw" type="password" placeholder="password" autocomplete="current-password"><button class="p" id="lg">Sign in</button><p class="mut">Accounts are created on first server start (see README).</p><div id="le" style="color:#fca5a5"></div></div>`;
+ $("#lg").onclick=async()=>{try{const r=await api("/api/login",{json:{username:$("#u").value,password:$("#pw").value}});sessionStorage.setItem("tok",r.token);TOK=r.token;boot()}catch(e){$("#le").textContent=e.message}}}
+async function loadDS(){DSL=await api("/api/datasets");const s=$("#dsSel");s.innerHTML=DSL.map(d=>`<option value="${d.id}">${esc(d.name)} v${d.version}${d.simulated?" (simulated)":""}</option>`).join("")||"<option>no dataset</option>";
+ if(DSL.length&&!DSL.find(d=>d.id==DS))DS=DSL[0].id;s.value=DS;s.onchange=()=>{DS=+s.value;go(PAGE)}}
+const sev=s=>`<span class="tag ${s}">${s}</span>`,money=v=>Number(v||0).toLocaleString(undefined,{maximumFractionDigits:0});
+const PAGES={
+async exec(){const k=await api("/api/kpis"),d=DSL.find(x=>x.id==DS);const dr=k.detection_rate;
+ $("#main").innerHTML=`${d.simulated?'<span class="sim">SIMULATED DATA - nothing here is confirmed fraud</span>':''}<div class="grid" style="margin-top:10px">
+ ${[["Transactions",money(k.transactions)],["Total value",money(k.total_value)],["Accounts",money(k.accounts)],["Alerts",k.alerts],["Case backlog",k.backlog],["Avg resolution (h)",k.avg_resolution_hours??"n/a"],["Value cited by alerts",money(k.exposure_cited_by_alerts)]].map(([a,b])=>`<div class="card kpi"><b>${b}</b><span>${a}</span></div>`).join("")}</div>
+ <div class="card"><b>Alerts by severity</b><div class="row" style="margin-top:8px">${Object.entries(k.alerts_by_severity).map(([s,n])=>`${sev(s)} ${n}`).join(" &nbsp; ")}</div>
+ <p class="mut">${esc(k.exposure_note)} Scores are heuristic risk scores, not fraud probabilities.</p>${k.alerts?"":'<div class="warn">No detection has been run on this dataset yet. <button class="p" onclick="runDet()">Run detection</button></div>'}</div>
+ <div class="card"><b>Detection vs supplied labels</b><p class="mut">${dr?`Recall ${dr.recall} · Precision ${dr.precision} — ${esc(dr.basis)}`:"No label column in this dataset: precision/recall cannot be computed."}</p></div>`},
+async ingest(){const rows=DSL;$("#main").innerHTML=`<div class="card"><b>Upload</b><p class="mut">CSV, TXT, JSON, JSONL or XLSX, max 50 MB. Columns are mapped automatically; missing required fields produce an explicit error.</p>
+ <div class="row"><input type="file" id="f"><button class="p" id="up">Upload & validate</button><button id="demo">Load synthetic demo data</button></div><div id="msg"></div></div>
+ <div class="card"><b>Datasets</b><table><tr><th>Name</th><th>Rows</th><th>Valid</th><th>Rejected</th><th>Quality</th><th>Mapping</th><th>Capabilities</th></tr>${rows.map(d=>`<tr><td>${esc(d.name)} v${d.version} ${d.simulated?'<span class="sim">simulated</span>':''}</td><td>${d.n_total}</td><td>${d.n_valid}</td><td>${d.n_rejected?`<a style="cursor:pointer;color:var(--cy)" onclick="showRej(${d.id})">${d.n_rejected}</a>`:0}</td><td>${d.quality}%</td><td class="mut">${esc(Object.entries(d.mapping).map(([a,b])=>a+"←"+b).join(", "))}</td><td>${Object.entries(d.capabilities).map(([k,v])=>v.available?`<span class="tag">${k} ✓</span>`:`<div class="warn">${k}: ${esc(v.note)}</div>`).join(" ")}${d.warnings.map(w=>`<div class="warn">${esc(w)}</div>`).join("")}</td></tr>`).join("")}</table></div><div id="rej"></div>`;
+ $("#up").onclick=async()=>{const f=$("#f").files[0];if(!f)return toast("Choose a file");try{const r=await api("/api/upload",{body:f,headers:{"X-Filename":f.name}});DS=r.id;await loadDS();go("ingest")}catch(e){$("#msg").innerHTML=`<div class="warn">${esc(e.message)}</div>`}};
+ $("#demo").onclick=async()=>{const r=await api("/api/demo",{method:"POST",body:"{}"});DS=r.id;await loadDS();await runDet(true);go("exec")}},
+async graph(){$("#main").innerHTML=`<div class="row" style="margin-bottom:10px"><input id="gn" placeholder="account id (blank = top-risk)"><select id="gh"><option>1</option><option selected>2</option><option>3</option></select><button class="p" id="gl">Load</button>
+ <input id="ts" placeholder="trace from" size=10><input id="td" placeholder="trace to" size=10><button id="gt">Trace funds</button><span class="mut">click = inspect · double-click = expand</span></div>
+ <div id="gwrap"><canvas id="cv"></canvas><div id="side" class="card"><span class="mut">Select an account.</span></div></div>`;
+ G.init();$("#gl").onclick=()=>G.load($("#gn").value.trim(),+$("#gh").value,true);$("#gt").onclick=()=>G.trace();await G.load("",2,true)},
+async comm(){const c=await api("/api/communities");$("#main").innerHTML=`<div class="card"><b>Louvain communities</b><p class="mut">Ranked by mean of top-3 account risk scores. Click a row to open it in the graph.</p><table><tr><th>#</th><th>Accounts</th><th>Txns</th><th>Value</th><th>Risk</th><th>Flagged</th><th>Patterns</th></tr>${c.slice(0,30).map(x=>`<tr style="cursor:pointer" onclick="$('#gn')&&0;openGraph('${esc(x.members[0])}')"><td>${x.id}</td><td>${x.accounts}</td><td>${x.txns}</td><td>${money(x.value)}</td><td>${x.risk}</td><td>${x.flagged}</td><td>${esc(Object.entries(x.patterns).map(([a,b])=>a+" ×"+b).join(", "))}</td></tr>`).join("")}</table></div>`},
+async alerts(){const a=await api("/api/alerts");$("#main").innerHTML=`<div class="card row"><button class="p" onclick="runDet()">Run detection</button><span class="mut">Batch processing of the stored dataset (not real-time streaming). Re-runs refresh existing alerts instead of duplicating them.</span></div><div class="card"><table><tr><th>Entity</th><th>Score</th><th>Severity</th><th>Why (evidence-grounded)</th><th>Status</th><th></th></tr>${a.map(x=>`<tr><td><a style="cursor:pointer;color:var(--cy)" onclick="openGraph('${esc(x.entity)}')">${esc(x.entity)}</a></td><td>${x.score}</td><td>${sev(x.severity)}</td><td style="max-width:520px">${esc(x.explanation)}</td><td>${x.status}${x.case_id?" → case #"+x.case_id:""}</td><td>${x.case_id?"":`<button onclick="ack(${x.id})">Ack</button> <button onclick="toCase(${x.id})">Open case</button>`}</td></tr>`).join("")||"<tr><td>No alerts</td></tr>"}</table></div>`},
+async cases(){const c=await api("/api/cases");$("#main").innerHTML=`<div class="card"><table><tr><th>#</th><th>Title</th><th>Status</th><th>Priority</th><th>Owner</th></tr>${c.map(x=>`<tr style="cursor:pointer" onclick="caseView(${x.id})"><td>${x.id}</td><td>${esc(x.title)}</td><td>${x.status}</td><td>${sev(x.priority)}</td><td>${esc(x.owner)}</td></tr>`).join("")||"<tr><td>No cases yet. Create one from an alert or from the graph.</td></tr>"}</table></div><div id="cv2"></div>`},
+async copilot(){$("#main").innerHTML=`<div class="card"><b>Copilot</b> <span class="mut">(local rule-based assistant, answers only from your data, no LLM)</span><div class="row" style="margin:10px 0"><input id="q" size=60 placeholder="why was SMURF01 flagged?"><button class="p" id="ask">Ask</button></div><div id="ans" class="mut">Try: top risk accounts · find suspicious communities · connected accounts of L1 · trace funds from ACC010 to ACC077</div></div>`;
+ $("#ask").onclick=async()=>{try{const r=await api("/api/copilot",{json:{question:$("#q").value}});$("#ans").innerHTML=esc(r.text)}catch(e){$("#ans").textContent=e.message}}}};
+async function runDet(q){try{const r=await api("/api/detect",{json:{}});if(!q){toast(`Detection complete: ${r.new_alerts} new, ${r.refreshed_alerts} refreshed.`+(r.notes.length?"\n"+r.notes.join("\n"):""));go(PAGE)}}catch(e){toast(e.message)}}
+async function showRej(id){const prev=DS;DS=id;const r=await api("/api/rejects");DS=prev;$("#rej").innerHTML=`<div class="card"><b>Rejected rows (first 200) - nothing is silently dropped</b><table><tr><th>Row</th><th>Reason</th></tr>${r.map(x=>`<tr><td>${x.row_no}</td><td>${esc(x.reason)}</td></tr>`).join("")}</table></div>`}
+async function ack(id){await api(`/api/alerts/${id}/ack`,{json:{}});go("alerts")}
+async function toCase(id){const t=prompt("Priority (Critical/High/Medium/Low)","High");if(!t)return;try{const r=await api(`/api/alerts/${id}/case`,{json:{priority:t}});go("cases");setTimeout(()=>caseView(r.case_id),300)}catch(e){toast(e.message)}}
+function openGraph(n){go("graph");setTimeout(()=>{$("#gn").value=n;G.load(n,2,true)},50)}
+async function caseView(id){const c=await api("/api/cases/"+id);$("#cv2").innerHTML=`<div class="card"><b>Case #${c.id}: ${esc(c.title)}</b> ${sev(c.priority)} <span class="tag">${c.status}</span><div class="row" style="margin:8px 0">${c.allowed_next.map(s=>`<button onclick="setSt(${id},'${s}')">→ ${s}</button>`).join("")}<button onclick="addNote(${id})">Add note</button>${["pdf","json","csv"].map(f=>`<button onclick="dl(${id},'${f}')">Report ${f.toUpperCase()}</button>`).join("")}</div>
+ <b>Evidence</b><table>${c.evidence.map(e=>`<tr><td>${e.kind}</td><td>${esc(e.ref)}</td><td class="mut">${esc(e.author)}</td><td>${esc(e.payload.explanation||e.payload.text||(e.payload.nodes?e.payload.nodes.length+" accounts, "+e.payload.edges.length+" links":""))}</td></tr>`).join("")}</table>
+ <b>History</b><table>${c.events.map(e=>`<tr><td class="mut">${new Date(e.ts*1000).toLocaleString()}</td><td>${esc(e.user)}</td><td>${esc(e.event)}</td></tr>`).join("")}</table></div>`;$("#cv2").scrollIntoView()}
+async function setSt(id,s){let r=null;if(s=="Resolved"){r=prompt("Resolution reason (required)");if(!r)return}try{await api(`/api/cases/${id}/status`,{json:{status:s,resolution:r}});caseView(id)}catch(e){toast(e.message)}}
+async function addNote(id){const t=prompt("Note");if(t){await api(`/api/cases/${id}/evidence`,{json:{kind:"note",ref:"note",payload:{text:t}}});caseView(id)}}
+async function dl(id,f){try{const b=await api(`/api/cases/${id}/report?format=${f}`,{blob:true});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=`case_${id}.${f}`;a.click()}catch(e){toast(e.message)}}
+// ---- graph workspace (canvas force layout, no external libs) ----
+const G={nodes:new Map(),edges:[],sel:null,hl:new Set(),raf:0,
+ init(){this.cv=$("#cv");this.cx=this.cv.getContext("2d");const r=()=>{this.cv.width=this.cv.clientWidth*devicePixelRatio;this.cv.height=this.cv.clientHeight*devicePixelRatio};r();onresize=r;
+  this.cv.onclick=e=>{const n=this.at(e);if(n)this.select(n.id)};this.cv.ondblclick=e=>{const n=this.at(e);if(n)this.load(n.id,1,false)};this.tick()},
+ at(e){const b=this.cv.getBoundingClientRect(),x=(e.clientX-b.left)*devicePixelRatio,y=(e.clientY-b.top)*devicePixelRatio;return[...this.nodes.values()].find(n=>Math.hypot(n.x-x,n.y-y)<14*devicePixelRatio)},
+ async load(n,h,reset){try{const g=await api(`/api/graph?hops=${h}`+(n?`&node=${encodeURIComponent(n)}`:""));if(reset){this.nodes.clear();this.edges=[];this.hl.clear()}
+   const W=this.cv.width,H=this.cv.height;g.nodes.forEach(x=>{const o=this.nodes.get(x.id);if(o)o.risk=x.risk;else this.nodes.set(x.id,{id:x.id,risk:x.risk,x:W/2+(Math.random()-.5)*W/3,y:H/2+(Math.random()-.5)*H/3,vx:0,vy:0})});
+   const k=new Set(this.edges.map(e=>e.source+">"+e.target));g.edges.forEach(e=>{if(!k.has(e.source+">"+e.target))this.edges.push(e)});this.center=g.center;this.select(g.center);if(g.truncated)toast("Neighbourhood truncated to 150 nearest accounts.")}catch(e){toast(e.message)}},
+ async select(id){this.sel=id;try{const a=await api("/api/account/"+encodeURIComponent(id));const al=a.alert;
+  $("#side").innerHTML=`<b>${esc(id)}</b> ${al?sev(al.severity):""}<p class="mut">Sent ${money(a.sent)} · Received ${money(a.received)} · ${a.counterparties} counterparties</p>${al?`<p>${esc(al.explanation)}</p>`:'<p class="mut">No alert for this account.</p>'}
+  <div class="row"><button onclick="G.load('${esc(id)}',1,false)">Expand</button><button onclick="G.evid()">Save graph as evidence</button>${al&&!al.case_id?`<button class="p" onclick="toCase(${al.id})">Open case</button>`:""}</div>
+  <p><b>Transactions</b></p><table>${a.transactions.slice(0,40).map(t=>`<tr><td>${esc(t.txn_id)}</td><td>${esc(t.src==id?"→ "+t.dst:"← "+t.src)}</td><td>${money(t.amount)}</td></tr>`).join("")}</table>`}catch(e){$("#side").textContent=e.message}},
+ async evid(){const cs=(await api("/api/cases")).filter(c=>!["Resolved","Closed"].includes(c.status));if(!cs.length)return toast("Create a case first (open an alert as a case).");const id=prompt("Attach to case # ("+cs.map(c=>c.id).join(", ")+")",cs[0].id);if(!id)return;
+  await api(`/api/cases/${id}/evidence`,{json:{kind:"graph",ref:this.sel||"",payload:{nodes:[...this.nodes.values()].map(n=>({id:n.id,risk:n.risk})),edges:this.edges}}});toast("Saved to case #"+id)},
+ async trace(){const s=$("#ts").value.trim(),d=$("#td").value.trim();const p=await api(`/api/trace?src=${encodeURIComponent(s)}&dst=${encodeURIComponent(d)}`);this.hl.clear();if(!p.length)return toast("No directed path of ≤5 hops.");
+  p[0].path.forEach((n,i)=>{if(i)this.hl.add(p[0].path[i-1]+">"+n)});for(const n of p[0].path)if(!this.nodes.has(n))await this.load(n,0,false);toast(`${p.length} path(s). Shortest: ${p[0].path.join(" → ")} (bottleneck ${money(p[0].bottleneck_value)})`)},
+ tick(){const N=[...this.nodes.values()],W=this.cv.width,H=this.cv.height,c=this.cx;if(!document.body.contains(this.cv))return;
+  for(const a of N){for(const b of N)if(a!==b){let dx=a.x-b.x,dy=a.y-b.y,d=Math.hypot(dx,dy)||1;if(d<260*devicePixelRatio){const f=900*devicePixelRatio/(d*d);a.vx+=dx/d*f;a.vy+=dy/d*f}}a.vx+=(W/2-a.x)*.0008;a.vy+=(H/2-a.y)*.0008}
+  for(const e of this.edges){const a=this.nodes.get(e.source),b=this.nodes.get(e.target);if(!a||!b)continue;const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1,f=(d-110*devicePixelRatio)*.004;a.vx+=dx/d*f;a.vy+=dy/d*f;b.vx-=dx/d*f;b.vy-=dy/d*f}
+  for(const n of N){n.vx*=.85;n.vy*=.85;n.x+=n.vx;n.y+=n.vy}
+  c.clearRect(0,0,W,H);for(const e of this.edges){const a=this.nodes.get(e.source),b=this.nodes.get(e.target);if(!a||!b)continue;const h=this.hl.has(e.source+">"+e.target);c.strokeStyle=h?"#22d3ee":"#2b3b5c";c.lineWidth=(h?3:Math.min(1+Math.log10(1+e.weight)/2,3))*devicePixelRatio;c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.stroke();
+   const ang=Math.atan2(b.y-a.y,b.x-a.x),r=11*devicePixelRatio,x=b.x-Math.cos(ang)*r,y=b.y-Math.sin(ang)*r;c.fillStyle=c.strokeStyle;c.beginPath();c.moveTo(x,y);c.lineTo(x-8*devicePixelRatio*Math.cos(ang-.4),y-8*devicePixelRatio*Math.sin(ang-.4));c.lineTo(x-8*devicePixelRatio*Math.cos(ang+.4),y-8*devicePixelRatio*Math.sin(ang+.4));c.fill()}
+  c.font=`${11*devicePixelRatio}px sans-serif`;for(const n of N){c.fillStyle=n.risk>=80?"#ef4444":n.risk>=60?"#f97316":n.risk>=40?"#eab308":n.risk>=30?"#38bdf8":"#3b82f6";c.beginPath();c.arc(n.x,n.y,(n.id==this.sel?11:8)*devicePixelRatio,0,7);c.fill();if(n.id==this.sel){c.strokeStyle="#fff";c.lineWidth=2*devicePixelRatio;c.stroke()}c.fillStyle="#9fb0cc";c.fillText(n.id,n.x+12*devicePixelRatio,n.y+4*devicePixelRatio)}
+  requestAnimationFrame(()=>this.tick())}};
+boot();
+</script></body></html>
